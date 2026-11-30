@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>love_algorithm.py — VS Code</title>
+    <!-- Optional Google Fonts fallback (non-blocking) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        /* ==========================================================================
+           DESIGN TOKENS & RESET (Zero External Dependencies)
+           ========================================================================== */
+        :root {
+            --bg-main: #0d1117;
+            --bg-sidebar: #161b22;
+            --bg-panel: #010409;
+            --bg-active: #1f2428;
+            --bg-hover: #21262d;
+            --border-color: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-pink: #f778ba;
+            --accent-red: #ff7b72;
+            --accent-cyan: #79c0ff;
+            --accent-emerald: #3fb950;
+            --accent-purple: #d2a8ff;
+            --accent-yellow: #e3b341;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            min-height: 100vh;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            line-height: 1.5;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-main);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+
+        /* ==========================================================================
+           CANVAS & FLOATING PARTICLES
+           ========================================================================== */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        #particles-container {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9998;
+            overflow: hidden;
+        }
+
+        .floating-particle {
+            position: fixed;
+            pointer-events: none;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            user-select: none;
+            animation: floatUp 3.8s ease-out forwards;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) scale(0.7);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-95vh) scale(1.25);
+                opacity: 0;
+            }
+        }
+
+        /* ==========================================================================
+           IDE TOP HEADER BAR
+           ========================================================================== */
+        .ide-header {
+            background-color: var(--bg-sidebar);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.6rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            font-size: 0.8rem;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            min-width: 0;
+        }
+
+        .window-dots {
+            display: flex;
+            gap: 0.4rem;
+            margin-right: 0.4rem;
+            flex-shrink: 0;
+        }
+
+        .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot-red { background-color: #ff5f56; }
+        .dot-yellow { background-color: #ffbd2e; }
+        .dot-green { background-color: #27c93f; }
+
+        .repo-path {
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .repo-file {
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            flex-shrink: 0;
+        }
+
+        .env-badge {
+            display: none;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.6rem;
+            background-color: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--accent-emerald);
+        }
+
+        @media (min-width: 768px) {
+            .env-badge {
+                display: inline-flex;
+            }
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: var(--accent-emerald);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+
+        /* Music Toggle & Equalizer Animation */
+        .btn-music {
+            background-color: var(--bg-main);
+            color: var(--text-secondary);
+            border-color: var(--border-color);
+        }
+        .btn-music:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+        .btn-music.playing {
+            border-color: rgba(247, 120, 186, 0.55);
+            color: var(--accent-pink);
+            background-color: rgba(247, 120, 186, 0.08);
+        }
+
+        .eq-bars {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 12px;
+            width: 12px;
+        }
+        .eq-bar {
+            width: 2.5px;
+            height: 3px;
+            background-color: currentColor;
+            border-radius: 1px;
+            transition: height 0.15s ease;
+        }
+        .btn-music.playing .eq-bar:nth-child(1) {
+            animation: eqBounce 0.7s ease-in-out infinite alternate;
+        }
+        .btn-music.playing .eq-bar:nth-child(2) {
+            animation: eqBounce 0.5s ease-in-out 0.2s infinite alternate;
+        }
+        .btn-music.playing .eq-bar:nth-child(3) {
+            animation: eqBounce 0.8s ease-in-out 0.1s infinite alternate;
+        }
+
+        @keyframes eqBounce {
+            0% { height: 3px; }
+            100% { height: 12px; }
+        }
+
+        /* ==========================================================================
+           BUTTONS
+           ========================================================================== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            user-select: none;
+            text-decoration: none;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-ghost {
+            background-color: transparent;
+            color: var(--text-secondary);
+            border-color: var(--border-color);
+        }
+        .btn-ghost:hover {
+            background-color: var(--bg-hover);
+            color: var(--accent-pink);
+            border-color: var(--accent-pink);
+        }
+
+        .btn-run {
+            background: linear-gradient(135deg, #3fb950 0%, #2ea043 100%);
+            color: #040d07;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(63, 185, 80, 0.25);
+        }
+        .btn-run:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(63, 185, 80, 0.4);
+        }
+        .btn-run:disabled {
+            opacity: 0.65;
+            cursor: wait;
+            transform: none;
+        }
+
+        .btn-yes {
+            background: linear-gradient(135deg, #f778ba 0%, #db61a2 50%, #a371f7 100%);
+            color: #ffffff;
+            font-size: 0.9rem;
+            padding: 0.8rem 1.4rem;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(247, 120, 186, 0.45);
+            animation: glowPulse 2.2s infinite;
+        }
+        .btn-yes:hover {
+            transform: scale(1.04);
+            filter: brightness(1.08);
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 16px rgba(247, 120, 186, 0.45); }
+            50% { box-shadow: 0 0 28px rgba(247, 120, 186, 0.85); }
+        }
+
+        .btn-no {
+            background-color: var(--bg-sidebar);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            font-size: 0.82rem;
+            padding: 0.8rem 1.2rem;
+            border-radius: 12px;
+            transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease, left 0.18s ease, top 0.18s ease;
+        }
+        .btn-no:hover {
+            color: var(--accent-red);
+            border-color: var(--accent-red);
+        }
+
+        /* ==========================================================================
+           MAIN WORKSPACE LAYOUT
+           ========================================================================== */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-width: 1180px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        @media (min-width: 960px) {
+            .workspace {
+                flex-direction: row;
+                padding: 1.5rem;
+                gap: 1.25rem;
+            }
+        }
+
+        /* Left File Explorer Sidebar */
+        .sidebar {
+            display: none;
+            flex-direction: column;
+            width: 240px;
+            flex-shrink: 0;
+            background-color: var(--bg-sidebar);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 0.9rem;
+        }
+
+        @media (min-width: 960px) {
+            .sidebar {
+                display: flex;
+            }
+        }
+
+        .sidebar-title {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+            padding: 0 0.4rem;
+        }
+
+        .tree-folder {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            padding: 0.35rem 0.4rem;
+        }
+
+        .tree-list {
+            padding-left: 1rem;
+            margin-top: 0.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .tree-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            padding: 0.4rem 0.6rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .tree-item:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .tree-item.active {
+            background-color: var(--bg-active);
+            color: var(--accent-pink);
+            border-left: 2px solid var(--accent-pink);
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .sidebar-stat {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Editor & Terminal Column */
+        .editor-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-width: 0;
+        }
+
+        .panel-card {
+            background-color: var(--bg-sidebar);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.5rem 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .editor-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: var(--bg-sidebar);
+            padding: 0.4rem 0.85rem;
+            border-radius: 8px 8px 0 0;
+            border-top: 2px solid var(--accent-pink);
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: var(--text-primary);
+        }
+
+        /* Code Area */
+        .code-container {
+            background-color: var(--bg-main);
+            padding: 1rem 0.75rem;
+            overflow-x: auto;
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            line-height: 1.65;
+        }
+
+        @media (min-width: 640px) {
+            .code-container {
+                padding: 1.25rem 1.5rem;
+                font-size: 0.88rem;
+            }
+        }
+
+        .code-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .line-num {
+            width: 2.5rem;
+            padding-right: 1rem;
+            text-align: right;
+            color: var(--text-muted);
+            user-select: none;
+            vertical-align: top;
+        }
+
+        .line-code {
+            white-space: pre;
+            color: var(--text-primary);
+        }
+
+        /* Syntax Highlighting Colors */
+        .tok-kw { color: var(--accent-red); font-weight: 500; }
+        .tok-fn { color: var(--accent-purple); }
+        .tok-cls { color: var(--accent-yellow); }
+        .tok-str { color: #a5d6ff; }
+        .tok-num { color: var(--accent-cyan); }
+        .tok-cm { color: var(--text-muted); font-style: italic; }
+        .tok-op { color: var(--accent-pink); }
+
+        /* Terminal Window */
+        .terminal-card {
+            background-color: var(--bg-panel);
+            flex: 1;
+            min-height: 220px;
+        }
+
+        .terminal-tabs {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+        }
+
+        .terminal-tab-active {
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--accent-cyan);
+            padding-bottom: 0.2rem;
+            font-weight: 600;
+        }
+
+        .terminal-tab-inactive {
+            color: var(--text-muted);
+            display: none;
+        }
+        @media (min-width: 640px) {
+            .terminal-tab-inactive {
+                display: inline;
+            }
+        }
+
+        .terminal-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .terminal-body {
+            padding: 1rem 1.25rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            overflow-y: auto;
+            max-height: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .term-line {
+            word-break: break-word;
+        }
+
+        .cursor-blink {
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background-color: var(--accent-cyan);
+            vertical-align: middle;
+            margin-left: 4px;
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* ==========================================================================
+           MODALS (PROPOSAL & SETTINGS)
+           ========================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background-color: rgba(1, 4, 9, 0.82);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+            animation: fadeIn 0.25s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-box {
+            background: rgba(22, 27, 34, 0.94);
+            border: 1.5px solid rgba(247, 120, 186, 0.55);
+            border-radius: 18px;
+            max-width: 520px;
+            width: 100%;
+            padding: 1.75rem;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(247, 120, 186, 0.25);
+            position: relative;
+            transform: scale(0.96);
+            animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @media (min-width: 640px) {
+            .modal-box {
+                padding: 2.25rem;
+            }
+        }
+
+        @keyframes popIn {
+            to { transform: scale(1); }
+        }
+
+        .modal-close-x {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+        .modal-close-x:hover {
+            background-color: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--border-color);
+        }
+
+        .pr-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.3rem 0.85rem;
+            border-radius: 999px;
+            background-color: rgba(247, 120, 186, 0.12);
+            border: 1px solid rgba(247, 120, 186, 0.35);
+            color: var(--accent-pink);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .proposal-heading {
+            font-size: 1.65rem;
+            font-weight: 700;
+            line-height: 1.25;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(90deg, #f778ba 0%, #79c0ff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        @media (min-width: 640px) {
+            .proposal-heading {
+                font-size: 2rem;
+            }
+        }
+
+        .proposal-sub {
+            color: #c9d1d9;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 1.25rem;
+        }
+
+        .git-box {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 0.8rem 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            text-align: left;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+        }
+
+        .git-box-comment {
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .choice-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.85rem;
+            min-height: 60px;
+        }
+
+        @media (min-width: 520px) {
+            .choice-row {
+                flex-direction: row;
+            }
+        }
+
+        .dodge-toast {
+            margin-top: 0.85rem;
+            min-height: 1.3rem;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            color: var(--accent-red);
+        }
+
+        /* Success Card */
+        .success-box {
+            border-color: var(--accent-emerald);
+            box-shadow: 0 0 60px rgba(63, 185, 80, 0.35);
+        }
+
+        .success-icon-circle {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background-color: rgba(63, 185, 80, 0.16);
+            border: 2px solid var(--accent-emerald);
+            color: var(--accent-emerald);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem auto;
+        }
+
+        .status-200-badge {
+            display: inline-block;
+            padding: 0.25rem 0.8rem;
+            border-radius: 999px;
+            background-color: rgba(63, 185, 80, 0.14);
+            border: 1px solid rgba(63, 185, 80, 0.4);
+            color: var(--accent-emerald);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .success-checks {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Settings Form */
+        .settings-box {
+            border-color: var(--border-color);
+            text-align: left;
+            max-width: 460px;
+        }
+
+        .settings-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 0.9rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+        }
+
+        .form-label {
+            display: block;
+            color: var(--text-secondary);
+            margin-bottom: 0.35rem;
+        }
+
+        .form-input, .form-textarea {
+            width: 100%;
+            background-color: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.6rem 0.75rem;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .form-input:focus, .form-textarea:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .form-textarea {
+            resize: vertical;
+            min-height: 78px;
+        }
+
+        .settings-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            margin-top: 1.25rem;
+        }
+
+        /* ==========================================================================
+           BOTTOM IDE STATUS BAR
+           ========================================================================== */
+        .ide-footer {
+            background-color: var(--accent-pink);
+            color: #0d1117;
+            padding: 0.25rem 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .footer-group {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .hide-mobile {
+            display: none;
+        }
+        @media (min-width: 640px) {
+            .hide-mobile {
+                display: inline-flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Celebration Confetti Canvas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Floating Binary & Heart Particles -->
+    <div id="particles-container"></div>
+
+    <!-- Top IDE Title Bar -->
+    <header class="ide-header">
+        <div class="header-left">
+            <div class="window-dots" aria-hidden="true">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+            </div>
+            <!-- Git Branch Inline SVG -->
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f778ba" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">
+                <line x1="6" y1="3" x2="6" y2="15"></line>
+                <circle cx="18" cy="6" r="3"></circle>
+                <circle cx="6" cy="18" r="3"></circle>
+                <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+            <span class="repo-path">forever-together / <span class="repo-file">love_algorithm.py</span></span>
+        </div>
+
+        <div class="header-right">
+            <span class="env-badge">
+                <span class="pulse-dot"></span>
+                UTF-8 | Python 3.14-love
+            </span>
+
+            <!-- Ambient Lo-Fi Music Toggle -->
+            <button type="button" id="music-toggle-btn" class="btn btn-music" title="Toggle Romantic Lo-Fi Ambient Music">
+                <span class="eq-bars" aria-hidden="true">
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                </span>
+                <span id="music-label">lo-fi_beats.mp3</span>
+            </button>
+
+            <!-- Toolbar Run Button -->
+            <button type="button" id="header-run-btn" class="btn btn-run" title="Execute love_algorithm.py">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Run Code</span>
+            </button>
+
+            <!-- Customize Gear Button -->
+            <button type="button" id="open-settings-btn" class="btn btn-ghost" title="Customize Names & Message">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span class="hide-mobile">Customize</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main IDE Workspace -->
+    <main class="workspace">
+        <!-- Left File Explorer Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-title">Explorer</div>
+            <div class="tree-folder">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#79c0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span>DESTINY_REPO</span>
+            </div>
+
+            <div class="tree-list">
+                <div class="tree-item active" id="tree-file-main">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#79c0ff" stroke-width="2">
+                        <polyline points="16 18 22 12 16 6"></polyline>
+                        <polyline points="8 6 2 12 8 18"></polyline>
+                    </svg>
+                    <span>love_algorithm.py</span>
+                </div>
+                <div class="tree-item" id="tree-file-config">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e3b341" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>config.json</span>
+                </div>
+                <div class="tree-item" id="tree-file-memories">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#ff7b72" stroke="#ff7b72" stroke-width="1.5">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                    </svg>
+                    <span>memories.db</span>
+                </div>
+                <div class="tree-item" id="tree-file-audio">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#d2a8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 18V5l12-2v13"></path>
+                        <circle cx="6" cy="18" r="3"></circle>
+                        <circle cx="18" cy="16" r="3"></circle>
+                    </svg>
+                    <span>lo-fi_beats.mp3</span>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-stat">
+                    <span>Branch:</span>
+                    <span style="color: var(--accent-purple);">main &hearts; you</span>
+                </div>
+                <div class="sidebar-stat">
+                    <span>Complexity:</span>
+                    <span style="color: var(--accent-cyan);">O(1)</span>
+                </div>
+                <div class="sidebar-stat">
+                    <span>Bugs found:</span>
+                    <span style="color: var(--accent-emerald);">0</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Editor & Terminal Stack -->
+        <div class="editor-column">
+            <!-- Code Editor Card -->
+            <section class="panel-card">
+                <div class="panel-header">
+                    <div class="editor-tab">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#79c0ff" stroke-width="2.2">
+                            <polyline points="16 18 22 12 16 6"></polyline>
+                            <polyline points="8 6 2 12 8 18"></polyline>
+                        </svg>
+                        <span>love_algorithm.py</span>
+                    </div>
+
+                    <button type="button" id="editor-run-btn" class="btn btn-run">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span>Run Code</span>
+                    </button>
+                </div>
+
+                <div class="code-container">
+                    <table class="code-table" aria-label="Source code preview">
+                        <tbody id="code-lines"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Interactive Terminal Console -->
+            <section class="panel-card terminal-card">
+                <div class="panel-header">
+                    <div class="terminal-tabs">
+                        <span class="terminal-tab-active">TERMINAL</span>
+                        <span class="terminal-tab-inactive">OUTPUT</span>
+                        <span class="terminal-tab-inactive">DEBUG CONSOLE</span>
+                    </div>
+
+                    <div class="terminal-actions">
+                        <span id="terminal-status" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent-cyan);">bash — love_env</span>
+                        <button type="button" id="terminal-run-btn" class="btn btn-ghost" style="padding: 0.25rem 0.6rem; font-size: 0.72rem;">
+                            &#9654; Execute
+                        </button>
+                    </div>
+                </div>
+
+                <div id="terminal-output" class="terminal-body" role="log" aria-live="polite"></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ==========================================================================
+         PROPOSAL MODAL (Question & Celebration View)
+         ========================================================================== -->
+    <div id="proposal-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-recipient-name">
+        <!-- Question Card -->
+        <div id="proposal-card" class="modal-box">
+            <button type="button" id="close-proposal-btn" class="modal-close-x" aria-label="Close modal">&times;</button>
+
+            <div class="pr-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="18" cy="18" r="3"></circle>
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+                    <line x1="6" y1="9" x2="6" y2="21"></line>
+                </svg>
+                <span>Pull Request #1: Forever &amp; Always</span>
+            </div>
+
+            <h1 id="modal-recipient-name" class="proposal-heading">Will you merge with me?</h1>
+
+            <p id="modal-custom-message" class="proposal-sub">
+                You are the missing semicolon to my code, the O(1) lookup to my heart, and my favorite notification every single day. Will you be my Player 2 and merge our branches forever?
+            </p>
+
+            <div class="git-box">
+                <div class="git-box-comment"># Awaiting user input to execute merge...</div>
+                <div>
+                    <span style="color: var(--accent-emerald);">&#10140;</span>
+                    <span style="color: var(--accent-cyan);">git</span> merge --into-heart
+                    <span id="modal-sender-tag" style="color: var(--accent-pink);">@me</span>
+                </div>
+            </div>
+
+            <div class="choice-row" id="choice-container">
+                <button type="button" id="yes-btn" class="btn btn-yes">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                    </svg>
+                    <span>YES (git merge --forever)</span>
+                </button>
+
+                <button type="button" id="no-btn" class="btn btn-no">
+                    NO (404 Error)
+                </button>
+            </div>
+
+            <div id="dodge-feedback" class="dodge-toast" aria-live="polite"></div>
+        </div>
+
+        <!-- Success Celebration Card -->
+        <div id="success-card" class="modal-box success-box" style="display: none;">
+            <div class="success-icon-circle">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+
+            <div class="status-200-badge">STATUS: 200 OK — MERGED SUCCESSFULLY</div>
+
+            <h2 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 0.65rem; color: #ffffff;">
+                Pull Request Approved! &hearts;
+            </h2>
+
+            <p class="proposal-sub" style="margin-bottom: 1.2rem;">
+                Branch <span id="success-recipient" style="font-family: var(--font-mono); color: var(--accent-cyan); font-weight: 600;">You</span> and
+                <span id="success-sender" style="font-family: var(--font-mono); color: var(--accent-pink); font-weight: 600;">Me</span>
+                have officially merged into <code style="background: var(--bg-panel); padding: 0.15rem 0.4rem; border-radius: 4px; color: var(--accent-emerald);">main</code> with zero merge conflicts!
+            </p>
+
+            <div class="success-checks">
+                <div style="color: var(--accent-emerald);">&#10004; Relationship.status = "TAKEN"</div>
+                <div style="color: var(--accent-cyan);">&#10004; Happiness.complexity = O(&infin;)</div>
+                <div style="color: var(--accent-pink);">&#10004; DateNight.schedule(tonight=True)</div>
+            </div>
+
+            <button type="button" id="back-to-ide-btn" class="btn btn-ghost">
+                Back to IDE
+            </button>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         CUSTOMIZATION MODAL (Gear Icon)
+         ========================================================================== -->
+    <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-box settings-box">
+            <div class="settings-header">
+                <span id="settings-title" style="color: var(--accent-pink);">config.json — Personalize</span>
+                <button type="button" id="close-settings-btn" class="modal-close-x" style="position: static;" aria-label="Close settings">&times;</button>
+            </div>
+
+            <form id="settings-form">
+                <div class="form-group">
+                    <label class="form-label" for="input-recipient">"recipient_name":</label>
+                    <input type="text" id="input-recipient" class="form-input" placeholder="e.g., You / Ananya / Alex">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="input-sender">"sender_name":</label>
+                    <input type="text" id="input-sender" class="form-input" placeholder="e.g., Me / Rahul / Sam">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="input-question">"proposal_question":</label>
+                    <input type="text" id="input-question" class="form-input" placeholder="Will you merge with me?">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="input-message">"custom_note":</label>
+                    <textarea id="input-message" class="form-textarea"></textarea>
+                </div>
+
+                <div class="settings-footer">
+                    <button type="button" id="copy-link-btn" class="btn btn-ghost" style="color: var(--accent-cyan);">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                        </svg>
+                        <span id="copy-link-text">Copy Share Link</span>
+                    </button>
+
+                    <button type="submit" class="btn btn-run">
+                        Save &amp; Apply
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bottom IDE Status Bar -->
+    <footer class="ide-footer">
+        <div class="footer-group">
+            <span>&#9095; main*</span>
+            <span class="hide-mobile">0 Errors</span>
+            <span class="hide-mobile">0 Warnings</span>
+        </div>
+        <div class="footer-group">
+            <span class="hide-mobile">Ln 16, Col 34</span>
+            <span>Spaces: 4</span>
+            <span>&hearts; Ready to Merge</span>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            /* ======================================================================
+               1. STATE & URL PARAMETER INITIALIZATION
+               ====================================================================== */
+            const defaultConfig = {
+                recipient: 'You',
+                sender: 'Me',
+                question: 'Will you merge with me?',
+                message: 'You are the missing semicolon to my code, the O(1) lookup to my heart, and my favorite notification every single day. Will you be my Player 2 and merge our branches forever?'
+            };
+
+            let config = { ...defaultConfig };
+            let isRunning = false;
+            let dodgeCount = 0;
+            let confettiParticles = [];
+            let confettiAnimating = false;
+
+            /* ======================================================================
+               1B. BUILT-IN WEB AUDIO API LO-FI MUSIC & SFX SYNTHESIZER
+               ====================================================================== */
+            const AudioEngine = (() => {
+                let ctx = null;
+                let masterGain = null;
+                let musicGain = null;
+                let sfxGain = null;
+                let isPlaying = false;
+                let userMuted = false;
+                let chordTimer = null;
+                let vinylNode = null;
+                let chordStep = 0;
+
+                // Romantic Lo-Fi Chord Progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj7
+                const chords = [
+                    { name: 'Fmaj7', notes: [174.61, 220.00, 261.63, 329.63], melody: [523.25, 659.25] },
+                    { name: 'Em7',   notes: [164.81, 196.00, 246.94, 293.66], melody: [493.88, 587.33] },
+                    { name: 'Dm7',   notes: [146.83, 174.61, 220.00, 261.63], melody: [440.00, 523.25] },
+                    { name: 'Cmaj7', notes: [130.81, 196.00, 246.94, 329.63], melody: [392.00, 493.88, 659.25] }
+                ];
+
+                function ensureContext() {
+                    if (!ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return false;
+                        ctx = new AudioCtx();
+
+                        masterGain = ctx.createGain();
+                        masterGain.gain.value = 0.85;
+                        masterGain.connect(ctx.destination);
+
+                        musicGain = ctx.createGain();
+                        musicGain.gain.value = 0.0001;
+                        musicGain.connect(masterGain);
+
+                        sfxGain = ctx.createGain();
+                        sfxGain.gain.value = 0.45;
+                        sfxGain.connect(masterGain);
+                    }
+                    if (ctx.state === 'suspended') {
+                        ctx.resume().catch(() => {});
+                    }
+                    return true;
+                }
+
+                function createVinylCrackle() {
+                    if (!ctx || vinylNode) return;
+                    try {
+                        const bufferSize = ctx.sampleRate * 3;
+                        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                        const data = buffer.getChannelData(0);
+                        for (let i = 0; i < bufferSize; i++) {
+                            // Sparse soft warm crackle pops + subtle tape hiss
+                            const pop = Math.random() > 0.9985 ? (Math.random() * 2 - 1) * 0.28 : 0;
+                            const hiss = (Math.random() * 2 - 1) * 0.008;
+                            data[i] = pop + hiss;
+                        }
+
+                        const source = ctx.createBufferSource();
+                        source.buffer = buffer;
+                        source.loop = true;
+
+                        const filter = ctx.createBiquadFilter();
+                        filter.type = 'bandpass';
+                        filter.frequency.value = 1800;
+                        filter.Q.value = 0.9;
+
+                        const gain = ctx.createGain();
+                        gain.gain.value = 0.14;
+
+                        source.connect(filter);
+                        filter.connect(gain);
+                        gain.connect(musicGain);
+                        source.start();
+                        vinylNode = source;
+                    } catch (e) {}
+                }
+
+                function playWarmChord(chordObj) {
+                    if (!ctx || !isPlaying) return;
+                    const now = ctx.currentTime;
+                    const duration = 3.6;
+
+                    // Warm low-pass filter for lo-fi electric piano feel
+                    const lpf = ctx.createBiquadFilter();
+                    lpf.type = 'lowpass';
+                    lpf.frequency.setValueAtTime(780, now);
+                    lpf.frequency.exponentialRampToValueAtTime(420, now + duration);
+                    lpf.connect(musicGain);
+
+                    chordObj.notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const noteGain = ctx.createGain();
+
+                        // Mix sine and triangle for soft Rhodes-like timbre
+                        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                        // Slight analog pitch drift (detune in cents)
+                        osc.detune.value = (Math.random() - 0.5) * 8;
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+
+                        const peak = idx === 0 ? 0.14 : 0.085;
+                        noteGain.gain.setValueAtTime(0.0001, now + idx * 0.045);
+                        noteGain.gain.linearRampToValueAtTime(peak, now + idx * 0.045 + 0.35);
+                        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                        osc.connect(noteGain);
+                        noteGain.connect(lpf);
+
+                        osc.start(now + idx * 0.045);
+                        osc.stop(now + duration + 0.1);
+                    });
+
+                    // Soft upper bell melody note halfway through the bar
+                    const melFreq = chordObj.melody[chordStep % chordObj.melody.length];
+                    const melTime = now + 1.45;
+                    const melOsc = ctx.createOscillator();
+                    const melGain = ctx.createGain();
+                    melOsc.type = 'sine';
+                    melOsc.frequency.setValueAtTime(melFreq, melTime);
+
+                    melGain.gain.setValueAtTime(0.0001, melTime);
+                    melGain.gain.linearRampToValueAtTime(0.055, melTime + 0.08);
+                    melGain.gain.exponentialRampToValueAtTime(0.0001, melTime + 1.8);
+
+                    melOsc.connect(melGain);
+                    melGain.connect(lpf);
+                    melOsc.start(melTime);
+                    melOsc.stop(melTime + 1.9);
+                }
+
+                function updateMusicUI() {
+                    const btn = document.getElementById('music-toggle-btn');
+                    const label = document.getElementById('music-label');
+                    if (!btn || !label) return;
+                    if (isPlaying) {
+                        btn.classList.add('playing');
+                        label.textContent = 'lo-fi_beats.mp3';
+                    } else {
+                        btn.classList.remove('playing');
+                        label.textContent = userMuted ? 'muted' : 'lo-fi_beats.mp3';
+                    }
+                }
+
+                function startMusic(force = false) {
+                    if (userMuted && !force) return;
+                    if (!ensureContext()) return;
+                    if (isPlaying) return;
+
+                    userMuted = false;
+                    isPlaying = true;
+                    const now = ctx.currentTime;
+                    musicGain.gain.cancelScheduledValues(now);
+                    musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), now);
+                    musicGain.gain.linearRampToValueAtTime(0.65, now + 1.2);
+
+                    createVinylCrackle();
+                    playWarmChord(chords[chordStep % chords.length]);
+                    chordStep++;
+
+                    chordTimer = setInterval(() => {
+                        if (!isPlaying) return;
+                        playWarmChord(chords[chordStep % chords.length]);
+                        chordStep++;
+                    }, 3400);
+
+                    updateMusicUI();
+                }
+
+                function stopMusic(manualMute = true) {
+                    if (manualMute) userMuted = true;
+                    isPlaying = false;
+                    if (chordTimer) {
+                        clearInterval(chordTimer);
+                        chordTimer = null;
+                    }
+                    if (ctx && musicGain) {
+                        const now = ctx.currentTime;
+                        musicGain.gain.cancelScheduledValues(now);
+                        musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), now);
+                        musicGain.gain.linearRampToValueAtTime(0.0001, now + 0.4);
+                    }
+                    updateMusicUI();
+                }
+
+                function toggleMusic() {
+                    if (isPlaying) {
+                        stopMusic(true);
+                    } else {
+                        startMusic(true);
+                    }
+                }
+
+                // UI Sound Effects
+                function playCompileTick(stepIndex = 0) {
+                    if (!ensureContext()) return;
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520 + stepIndex * 95, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+                    osc.connect(gain);
+                    gain.connect(sfxGain);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                }
+
+                function playDodgeBlip() {
+                    if (!ensureContext()) return;
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(340, now);
+                    osc.frequency.exponentialRampToValueAtTime(175, now + 0.14);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+                    osc.connect(gain);
+                    gain.connect(sfxGain);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                }
+
+                function playCelebrationFanfare() {
+                    if (!ensureContext()) return;
+                    // Uplifting Cmaj9 arpeggio shimmer
+                    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+                    notes.forEach((freq, idx) => {
+                        const start = ctx.currentTime + idx * 0.09;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                        osc.frequency.setValueAtTime(freq, start);
+
+                        gain.gain.setValueAtTime(0.0001, start);
+                        gain.gain.linearRampToValueAtTime(0.18, start + 0.04);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.3);
+
+                        osc.connect(gain);
+                        gain.connect(sfxGain);
+                        osc.start(start);
+                        osc.stop(start + 1.35);
+                    });
+                }
+
+                return {
+                    startMusic,
+                    stopMusic,
+                    toggleMusic,
+                    playCompileTick,
+                    playDodgeBlip,
+                    playCelebrationFanfare
+                };
+            })();
+
+            const wittyErrors = [
+                "Error 404: 'No' not found in repository",
+                "PermissionDenied: Cannot reject commit",
+                "RuntimeException: Heart already bound to you",
+                "Segmentation fault: Invalid choice detected",
+                "403 Forbidden: Nice try! Try the pink button ;)"
+            ];
+
+            function loadFromUrlParams() {
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const toParam = params.get('to');
+                    const fromParam = params.get('from');
+                    const qParam = params.get('q');
+                    const msgParam = params.get('msg');
+
+                    if (toParam && toParam.trim()) config.recipient = toParam.trim();
+                    if (fromParam && fromParam.trim()) config.sender = fromParam.trim();
+                    if (qParam && qParam.trim()) config.question = qParam.trim();
+                    if (msgParam && msgParam.trim()) config.message = msgParam.trim();
+                } catch (err) {
+                    console.warn('Could not parse URL parameters:', err);
+                }
+            }
+
+            /* ======================================================================
+               2. HTML ESCAPING & SYNTAX-HIGHLIGHTED CODE RENDERER
+               ====================================================================== */
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderEditorCode() {
+                const codeBody = document.getElementById('code-lines');
+                if (!codeBody) return;
+
+                const safeRecipient = escapeHtml(config.recipient);
+                const safeSender = escapeHtml(config.sender);
+
+                const lines = [
+                    `<span class="tok-cm"># -*- coding: utf-8 -*-</span>`,
+                    `<span class="tok-kw">from</span> universe <span class="tok-kw">import</span> Destiny, Soulmate`,
+                    `<span class="tok-kw">import</span> heart`,
+                    ``,
+                    `<span class="tok-kw">class</span> <span class="tok-cls">Relationship</span>:`,
+                    `    <span class="tok-kw">def</span> <span class="tok-fn">__init__</span>(self, sender, recipient):`,
+                    `        self.sender <span class="tok-op">=</span> <span class="tok-str">"${safeSender}"</span>`,
+                    `        self.recipient <span class="tok-op">=</span> <span class="tok-str">"${safeRecipient}"</span>`,
+                    `        self.compatibility <span class="tok-op">=</span> <span class="tok-num">100.0</span>`,
+                    `        self.bugs <span class="tok-op">=</span> <span class="tok-num">0</span>`,
+                    ``,
+                    `    <span class="tok-kw">def</span> <span class="tok-fn">propose_merge</span>(self):`,
+                    `        <span class="tok-kw">if</span> heart.is_ready(self.recipient):`,
+                    `            <span class="tok-kw">return</span> Destiny.create_pull_request(`,
+                    `                branch<span class="tok-op">=</span><span class="tok-str">"forever-together"</span>,`,
+                    `                priority<span class="tok-op">=</span><span class="tok-str">"O(1)"</span>`,
+                    `            )`,
+                    ``,
+                    `<span class="tok-kw">if</span> __name__ <span class="tok-op">==</span> <span class="tok-str">"__main__"</span>:`,
+                    `    app <span class="tok-op">=</span> <span class="tok-cls">Relationship</span>(<span class="tok-str">"${safeSender}"</span>, <span class="tok-str">"${safeRecipient}"</span>)`,
+                    `    app.propose_merge()  <span class="tok-cm"># Click 'Run Code' to execute</span>`
+                ];
+
+                codeBody.innerHTML = lines.map((htmlLine, idx) => `
+                    <tr>
+                        <td class="line-num">${idx + 1}</td>
+                        <td class="line-code">${htmlLine}</td>
+                    </tr>
+                `).join('');
+            }
+
+            function syncUIWithConfig() {
+                renderEditorCode();
+
+                const recipientHeadingEl = document.getElementById('modal-recipient-name');
+                const customMessageEl = document.getElementById('modal-custom-message');
+                const senderTagEl = document.getElementById('modal-sender-tag');
+                const successRecipientEl = document.getElementById('success-recipient');
+                const successSenderEl = document.getElementById('success-sender');
+
+                const isDefaultRecipient = config.recipient.trim().toLowerCase() === 'you';
+                const headlineText = isDefaultRecipient
+                    ? config.question
+                    : `${config.recipient}, ${config.question.charAt(0).toLowerCase() + config.question.slice(1)}`;
+
+                if (recipientHeadingEl) recipientHeadingEl.textContent = headlineText;
+                if (customMessageEl) customMessageEl.textContent = config.message;
+                if (senderTagEl) {
+                    const handle = config.sender.toLowerCase().replace(/[^a-z0-9_]/g, '_') || 'me';
+                    senderTagEl.textContent = `@${handle}`;
+                }
+                if (successRecipientEl) successRecipientEl.textContent = config.recipient;
+                if (successSenderEl) successSenderEl.textContent = config.sender;
+            }
+
+            /* ======================================================================
+               3. TERMINAL LOGGING & EXECUTION SEQUENCE
+               ====================================================================== */
+            const terminalOutput = document.getElementById('terminal-output');
+            const terminalStatus = document.getElementById('terminal-status');
+
+            function appendTerminalLine(htmlContent) {
+                if (!terminalOutput) return;
+                // Remove old blinking cursor if present
+                const existingCursor = terminalOutput.querySelector('.cursor-blink');
+                if (existingCursor) existingCursor.remove();
+
+                const line = document.createElement('div');
+                line.className = 'term-line';
+                line.innerHTML = htmlContent;
+                terminalOutput.appendChild(line);
+                terminalOutput.scrollTop = terminalOutput.scrollHeight;
+            }
+
+            function initBootLogs() {
+                if (!terminalOutput) return;
+                terminalOutput.innerHTML = '';
+                appendTerminalLine(`<span style="color: var(--accent-emerald);">&#10140;</span> <span style="color: var(--accent-cyan);">~/forever-together</span> git status`);
+                appendTerminalLine(`<span style="color: var(--text-secondary);">On branch main. Working tree clean. Ready to compile <strong style="color: var(--accent-pink);">love_algorithm.py</strong>.</span>`);
+                appendTerminalLine(`<span style="color: var(--text-muted);">Press <strong>Run Code</strong> above to execute script...</span><span class="cursor-blink"></span>`);
+            }
+
+            function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            async function executeProposalCode() {
+                if (isRunning) return;
+                isRunning = true;
+                AudioEngine.startMusic(false);
+
+                const runButtons = [
+                    document.getElementById('header-run-btn'),
+                    document.getElementById('editor-run-btn'),
+                    document.getElementById('terminal-run-btn')
+                ];
+                runButtons.forEach(btn => { if (btn) btn.disabled = true; });
+                if (terminalStatus) terminalStatus.textContent = 'running — python3 love_algorithm.py';
+
+                try {
+                    terminalOutput.innerHTML = '';
+                    AudioEngine.playCompileTick(0);
+                    appendTerminalLine(`<span style="color: var(--accent-emerald);">&#10140;</span> <span style="color: var(--accent-cyan);">~/forever-together</span> python3 love_algorithm.py`);
+                    await sleep(320);
+
+                    AudioEngine.playCompileTick(1);
+                    appendTerminalLine(`<span style="color: var(--accent-yellow);">[1/4]</span> Compiling heart.cpp... <span style="color: var(--accent-emerald);">OK (0ms)</span>`);
+                    await sleep(380);
+
+                    AudioEngine.playCompileTick(2);
+                    appendTerminalLine(`<span style="color: var(--accent-yellow);">[2/4]</span> Resolving dependencies: <span style="color: var(--accent-purple);">[trust, laughter, late_night_talks]</span>...`);
+                    await sleep(420);
+
+                    AudioEngine.playCompileTick(3);
+                    appendTerminalLine(`<span style="color: var(--accent-yellow);">[3/4]</span> Executing love_algorithm.py for <span style="color: var(--accent-cyan);">"${escapeHtml(config.recipient)}"</span>...`);
+                    await sleep(380);
+
+                    AudioEngine.playCompileTick(4);
+                    appendTerminalLine(`<span style="color: var(--accent-emerald);">[4/4] ✔ Pull Request #1 generated! Opening interactive prompt...</span><span class="cursor-blink"></span>`);
+                    await sleep(320);
+
+                    openProposalModal();
+                } catch (err) {
+                    console.error('Execution error:', err);
+                    openProposalModal();
+                } finally {
+                    isRunning = false;
+                    runButtons.forEach(btn => { if (btn) btn.disabled = false; });
+                    if (terminalStatus) terminalStatus.textContent = 'bash — love_env';
+                }
+            }
+
+            /* ======================================================================
+               4. PROPOSAL MODAL & DODGING "NO" BUTTON
+               ====================================================================== */
+            const proposalModal = document.getElementById('proposal-modal');
+            const proposalCard = document.getElementById('proposal-card');
+            const successCard = document.getElementById('success-card');
+            const noBtn = document.getElementById('no-btn');
+            const dodgeFeedback = document.getElementById('dodge-feedback');
+
+            function resetNoButtonPosition() {
+                if (!noBtn) return;
+                noBtn.style.position = '';
+                noBtn.style.left = '';
+                noBtn.style.top = '';
+                noBtn.style.zIndex = '';
+                noBtn.textContent = 'NO (404 Error)';
+                dodgeCount = 0;
+                if (dodgeFeedback) dodgeFeedback.textContent = '';
+            }
+
+            function openProposalModal() {
+                if (!proposalModal) return;
+                resetNoButtonPosition();
+                if (proposalCard) proposalCard.style.display = 'block';
+                if (successCard) successCard.style.display = 'none';
+                proposalModal.classList.add('open');
+            }
+
+            function closeProposalModal() {
+                if (!proposalModal) return;
+                proposalModal.classList.remove('open');
+                resetNoButtonPosition();
+            }
+
+            function dodgeNoButton(e) {
+                if (e && e.type === 'touchstart') {
+                    e.preventDefault();
+                }
+                if (!noBtn) return;
+
+                AudioEngine.playDodgeBlip();
+                const msg = wittyErrors[dodgeCount % wittyErrors.length];
+                dodgeCount++;
+
+                if (dodgeFeedback) {
+                    dodgeFeedback.textContent = msg;
+                }
+
+                // Move button cleanly within safe viewport boundaries
+                const btnRect = noBtn.getBoundingClientRect();
+                const padding = 20;
+                const maxX = Math.max(padding, window.innerWidth - btnRect.width - padding);
+                const maxY = Math.max(padding, window.innerHeight - btnRect.height - padding);
+
+                const randomX = Math.floor(padding + Math.random() * (maxX - padding));
+                const randomY = Math.floor(padding + Math.random() * (maxY - padding));
+
+                noBtn.style.position = 'fixed';
+                noBtn.style.left = `${randomX}px`;
+                noBtn.style.top = `${randomY}px`;
+                noBtn.style.zIndex = '150';
+            }
+
+            /* ======================================================================
+               5. CELEBRATION: PURE CANVAS CONFETTI + FLOATING BINARY & HEARTS
+               ====================================================================== */
+            const confettiCanvas = document.getElementById('confetti-canvas');
+            const confettiCtx = confettiCanvas ? confettiCanvas.getContext('2d') : null;
+
+            function resizeConfettiCanvas() {
+                if (!confettiCanvas) return;
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeConfettiCanvas);
+            resizeConfettiCanvas();
+
+            function launchConfettiBurst() {
+                if (!confettiCanvas || !confettiCtx) return;
+                resizeConfettiCanvas();
+
+                const colors = ['#f778ba', '#79c0ff', '#3fb950', '#d2a8ff', '#e3b341', '#ff7b72'];
+                for (let i = 0; i < 140; i++) {
+                    confettiParticles.push({
+                        x: confettiCanvas.width * (0.2 + Math.random() * 0.6),
+                        y: confettiCanvas.height * 0.55,
+                        vx: (Math.random() - 0.5) * 14,
+                        vy: -Math.random() * 14 - 4,
+                        size: Math.random() * 7 + 4,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rotation: Math.random() * 360,
+                        vRot: (Math.random() - 0.5) * 12,
+                        alpha: 1
+                    });
+                }
+
+                if (!confettiAnimating) {
+                    confettiAnimating = true;
+                    requestAnimationFrame(animateConfetti);
+                }
+            }
+
+            function animateConfetti() {
+                if (!confettiCtx || !confettiCanvas) {
+                    confettiAnimating = false;
+                    return;
+                }
+
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+                confettiParticles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.32; // gravity
+                    p.vx *= 0.99;
+                    p.rotation += p.vRot;
+                    p.alpha -= 0.008;
+
+                    if (p.alpha > 0) {
+                        confettiCtx.save();
+                        confettiCtx.globalAlpha = Math.max(0, p.alpha);
+                        confettiCtx.translate(p.x, p.y);
+                        confettiCtx.rotate((p.rotation * Math.PI) / 180);
+                        confettiCtx.fillStyle = p.color;
+                        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                        confettiCtx.restore();
+                    }
+                });
+
+                confettiParticles = confettiParticles.filter(p => p.alpha > 0 && p.y < confettiCanvas.height + 40);
+
+                if (confettiParticles.length > 0) {
+                    requestAnimationFrame(animateConfetti);
+                } else {
+                    confettiAnimating = false;
+                    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                }
+            }
+
+            function spawnFloatingSymbols() {
+                const container = document.getElementById('particles-container');
+                if (!container) return;
+
+                const symbols = ['1', '0', '♥', '1', '0', '♥', '<3', '200 OK'];
+                const colors = ['#f778ba', '#79c0ff', '#3fb950', '#d2a8ff'];
+
+                for (let i = 0; i < 32; i++) {
+                    setTimeout(() => {
+                        const el = document.createElement('span');
+                        el.className = 'floating-particle';
+                        el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                        el.style.left = `${Math.random() * 94 + 2}vw`;
+                        el.style.bottom = '-20px';
+                        el.style.fontSize = `${Math.floor(Math.random() * 14 + 14)}px`;
+                        el.style.color = colors[Math.floor(Math.random() * colors.length)];
+                        container.appendChild(el);
+
+                        setTimeout(() => {
+                            if (el.parentNode) el.parentNode.removeChild(el);
+                        }, 3900);
+                    }, i * 85);
+                }
+            }
+
+            function acceptProposal() {
+                if (noBtn) noBtn.style.display = 'none';
+                if (proposalCard) proposalCard.style.display = 'none';
+                if (successCard) successCard.style.display = 'block';
+
+                AudioEngine.startMusic(false);
+                AudioEngine.playCelebrationFanfare();
+                appendTerminalLine(`<span style="color: var(--accent-emerald);">&#10004; MERGE CONFIRMED:</span> Pull Request #1 approved by <strong style="color: var(--accent-pink);">${escapeHtml(config.recipient)}</strong>!`);
+                launchConfettiBurst();
+                spawnFloatingSymbols();
+            }
+
+            /* ======================================================================
+               6. CUSTOMIZATION SETTINGS MODAL & SHAREABLE LINK
+               ====================================================================== */
+            const settingsModal = document.getElementById('settings-modal');
+            const inputRecipient = document.getElementById('input-recipient');
+            const inputSender = document.getElementById('input-sender');
+            const inputQuestion = document.getElementById('input-question');
+            const inputMessage = document.getElementById('input-message');
+            const copyLinkText = document.getElementById('copy-link-text');
+
+            function openSettingsModal() {
+                if (!settingsModal) return;
+                if (inputRecipient) inputRecipient.value = config.recipient;
+                if (inputSender) inputSender.value = config.sender;
+                if (inputQuestion) inputQuestion.value = config.question;
+                if (inputMessage) inputMessage.value = config.message;
+                if (copyLinkText) copyLinkText.textContent = 'Copy Share Link';
+                settingsModal.classList.add('open');
+            }
+
+            function closeSettingsModal() {
+                if (!settingsModal) return;
+                settingsModal.classList.remove('open');
+            }
+
+            function saveSettings(e) {
+                e.preventDefault();
+                if (inputRecipient && inputRecipient.value.trim()) {
+                    config.recipient = inputRecipient.value.trim();
+                } else {
+                    config.recipient = defaultConfig.recipient;
+                }
+
+                if (inputSender && inputSender.value.trim()) {
+                    config.sender = inputSender.value.trim();
+                } else {
+                    config.sender = defaultConfig.sender;
+                }
+
+                if (inputQuestion && inputQuestion.value.trim()) {
+                    config.question = inputQuestion.value.trim();
+                } else {
+                    config.question = defaultConfig.question;
+                }
+
+                if (inputMessage && inputMessage.value.trim()) {
+                    config.message = inputMessage.value.trim();
+                } else {
+                    config.message = defaultConfig.message;
+                }
+
+                syncUIWithConfig();
+                closeSettingsModal();
+                appendTerminalLine(`<span style="color: var(--accent-cyan);">&#8505;</span> Updated <span style="color: var(--accent-yellow);">config.json</span> (recipient="${escapeHtml(config.recipient)}", sender="${escapeHtml(config.sender)}")`);
+            }
+
+            function buildShareableUrl() {
+                const url = new URL(window.location.href.split('?')[0]);
+                const rVal = inputRecipient ? inputRecipient.value.trim() : config.recipient;
+                const sVal = inputSender ? inputSender.value.trim() : config.sender;
+                const qVal = inputQuestion ? inputQuestion.value.trim() : config.question;
+                const mVal = inputMessage ? inputMessage.value.trim() : config.message;
+
+                if (rVal) url.searchParams.set('to', rVal);
+                if (sVal) url.searchParams.set('from', sVal);
+                if (qVal) url.searchParams.set('q', qVal);
+                if (mVal) url.searchParams.set('msg', mVal);
+                return url.toString();
+            }
+
+            function copyShareableLink() {
+                const shareUrl = buildShareableUrl();
+                let copied = false;
+
+                try {
+                    const tempInput = document.createElement('textarea');
+                    tempInput.value = shareUrl;
+                    tempInput.setAttribute('readonly', '');
+                    tempInput.style.position = 'fixed';
+                    tempInput.style.opacity = '0';
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    copied = document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                } catch (err) {
+                    copied = false;
+                }
+
+                if (copied && copyLinkText) {
+                    copyLinkText.textContent = 'Copied to Clipboard!';
+                    setTimeout(() => {
+                        if (copyLinkText) copyLinkText.textContent = 'Copy Share Link';
+                    }, 2500);
+                } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(shareUrl).then(() => {
+                        if (copyLinkText) {
+                            copyLinkText.textContent = 'Copied to Clipboard!';
+                            setTimeout(() => {
+                                if (copyLinkText) copyLinkText.textContent = 'Copy Share Link';
+                            }, 2500);
+                        }
+                    }).catch(() => {
+                        if (copyLinkText) copyLinkText.textContent = 'URL Ready in Address Bar';
+                    });
+                }
+            }
+
+            /* ======================================================================
+               7. WIRE UP EVENT LISTENERS SAFELY
+               ====================================================================== */
+            const headerRunBtn = document.getElementById('header-run-btn');
+            const editorRunBtn = document.getElementById('editor-run-btn');
+            const terminalRunBtn = document.getElementById('terminal-run-btn');
+            const musicToggleBtn = document.getElementById('music-toggle-btn');
+            const openSettingsBtn = document.getElementById('open-settings-btn');
+            const treeFileConfig = document.getElementById('tree-file-config');
+            const treeFileMemories = document.getElementById('tree-file-memories');
+            const treeFileAudio = document.getElementById('tree-file-audio');
+            const closeSettingsBtn = document.getElementById('close-settings-btn');
+            const settingsForm = document.getElementById('settings-form');
+            const copyLinkBtn = document.getElementById('copy-link-btn');
+            const closeProposalBtn = document.getElementById('close-proposal-btn');
+            const backToIdeBtn = document.getElementById('back-to-ide-btn');
+            const yesBtn = document.getElementById('yes-btn');
+
+            if (headerRunBtn) headerRunBtn.addEventListener('click', executeProposalCode);
+            if (editorRunBtn) editorRunBtn.addEventListener('click', executeProposalCode);
+            if (terminalRunBtn) terminalRunBtn.addEventListener('click', executeProposalCode);
+            if (musicToggleBtn) musicToggleBtn.addEventListener('click', AudioEngine.toggleMusic);
+
+            if (openSettingsBtn) openSettingsBtn.addEventListener('click', openSettingsModal);
+            if (treeFileConfig) treeFileConfig.addEventListener('click', openSettingsModal);
+            if (treeFileMemories) {
+                treeFileMemories.addEventListener('click', () => {
+                    AudioEngine.startMusic(false);
+                    appendTerminalLine(`<span style="color: var(--accent-pink);">&hearts; memories.db:</span> 1,024 rows of smiles &amp; favorite moments loaded.`);
+                });
+            }
+            if (treeFileAudio) {
+                treeFileAudio.addEventListener('click', () => {
+                    AudioEngine.toggleMusic();
+                    appendTerminalLine(`<span style="color: var(--accent-purple);">&#9835; lo-fi_beats.mp3:</span> Toggled Web Audio ambient synthesizer.`);
+                });
+            }
+
+            // Start gentle ambient lo-fi music on first interaction if not muted
+            const unlockAudioOnFirstGesture = () => {
+                AudioEngine.startMusic(false);
+                document.removeEventListener('pointerdown', unlockAudioOnFirstGesture);
+                document.removeEventListener('keydown', unlockAudioOnFirstGesture);
+            };
+            document.addEventListener('pointerdown', unlockAudioOnFirstGesture, { once: true });
+            document.addEventListener('keydown', unlockAudioOnFirstGesture, { once: true });
+
+            if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettingsModal);
+            if (settingsForm) settingsForm.addEventListener('submit', saveSettings);
+            if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyShareableLink);
+
+            if (closeProposalBtn) closeProposalBtn.addEventListener('click', closeProposalModal);
+            if (backToIdeBtn) {
+                backToIdeBtn.addEventListener('click', () => {
+                    if (noBtn) noBtn.style.display = '';
+                    closeProposalModal();
+                });
+            }
+
+            if (yesBtn) yesBtn.addEventListener('click', acceptProposal);
+
+            if (noBtn) {
+                noBtn.addEventListener('mouseenter', dodgeNoButton);
+                noBtn.addEventListener('touchstart', dodgeNoButton, { passive: false });
+                noBtn.addEventListener('click', dodgeNoButton);
+            }
+
+            // Close modals when clicking backdrop outside card
+            if (proposalModal) {
+                proposalModal.addEventListener('click', (e) => {
+                    if (e.target === proposalModal) {
+                        if (noBtn) noBtn.style.display = '';
+                        closeProposalModal();
+                    }
+                });
+            }
+            if (settingsModal) {
+                settingsModal.addEventListener('click', (e) => {
+                    if (e.target === settingsModal) closeSettingsModal();
+                });
+            }
+
+            // Initialize App
+            loadFromUrlParams();
+            syncUIWithConfig();
+            initBootLogs();
+        });
+    </script>
+</body>
+</html>
